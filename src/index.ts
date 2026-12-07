@@ -4,15 +4,18 @@ dotenv.config();
 import express from "express";
 import http from "http";
 import cors from "cors";
+import compression from "compression";
 import apiRouter from "./routes/index";
 import { setupSocketIO } from "./socket";
 import { prisma } from "./lib/prisma";
 
 const app = express();
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 5000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || "http://localhost:3000";
 
 // Middleware
+app.use(compression({ threshold: 1024 }));
 app.use(
   cors({
     origin: CORS_ORIGIN === "*" ? "*" : CORS_ORIGIN.split(",").map((s) => s.trim()),
@@ -57,11 +60,14 @@ httpServer.listen(PORT, () => {
 });
 
 // Graceful shutdown
-process.on("SIGINT", async () => {
+const shutdown = async () => {
   console.log("\n[Server] Shutting down gracefully...");
   await prisma.$disconnect();
   httpServer.close(() => {
     console.log("[Server] Closed HTTP server.");
     process.exit(0);
   });
-});
+};
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
